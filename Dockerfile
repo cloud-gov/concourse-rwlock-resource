@@ -3,7 +3,7 @@ ARG base_image
 FROM ${base_image}
 
 RUN apt-get update && apt-get -y upgrade
-RUN apt-get -qq -y install --no-install-recommends bash git openssh jq coreutils
+RUN apt-get -qq -y install --no-install-recommends bash git openssh-client jq coreutils
 
 # Concourse resource interface
 RUN mkdir -p /opt/resource
