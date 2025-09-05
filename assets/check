@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+read -r REQUEST
+# shellcheck disable=SC2034
+SOURCE=$(jq -r '.source')
+# We don’t need prior version for anything; just return latest commit
+
+tmpdir="$(mktemp -d)"
+cleanup(){ rm -rf "$tmpdir"; }
+trap cleanup EXIT
+
+uri=$(jq -r '.source.uri')
+branch=$(jq -r '.source.branch // "main"')
+depth=$(jq -r '.source.depth // 1')
+
+git -C "$tmpdir" init -q
+if jq -e '.source.private_key' >/dev/null <<<"$REQUEST"; then
+  mkdir -p "$HOME/.ssh"
+  umask 0077
+  jq -r '.source.private_key' <<<"$REQUEST" > "$HOME/.ssh/id_rsa"
+fi
+
+git -C "$tmpdir" remote add origin "$uri" >/dev/null
+git -C "$tmpdir" fetch --depth="$depth" origin "$branch" >/dev/null 2>&1 || true
+if git -C "$tmpdir" rev-parse FETCH_HEAD >/dev/null 2>&1; then
+  sha=$(git -C "$tmpdir" rev-parse FETCH_HEAD)
+  jq -n --arg sha "$sha" '[{"ref":$sha}]'
+else
+  # empty repo or branch not found: return empty version list
+  jq -n '[]'
+fi
