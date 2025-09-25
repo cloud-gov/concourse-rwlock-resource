@@ -1,16 +1,17 @@
-ARG base_image
+FROM golang:1.22-alpine AS build
+RUN apk add --no-cache git
+WORKDIR /src
+COPY go.mod .
+RUN go mod download
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 go build -o /out/check ./cmd/check && \
+    CGO_ENABLED=0 go build -o /out/in    ./cmd/in    && \
+    CGO_ENABLED=0 go build -o /out/out   ./cmd/out
 
-FROM ${base_image}
-
-RUN apt-get update && apt-get -y upgrade
-RUN apt-get -qq -y install --no-install-recommends bash git openssh-client jq coreutils
-
-# Concourse resource interface
-RUN mkdir -p /opt/resource
-COPY assets/check /opt/resource/check
-COPY assets/in    /opt/resource/in
-COPY assets/out   /opt/resource/out
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates
+COPY --from=build /out/* /opt/resource/
 RUN chmod +x /opt/resource/*
-
-# helpful default envs
 ENV GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no"
